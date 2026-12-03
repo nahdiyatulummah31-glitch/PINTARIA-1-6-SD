@@ -96,20 +96,20 @@ export const ReadAloudButton: React.FC<ReadAloudButtonProps> = ({
   // Variants
   const variantClasses = {
     primary: isPlaying
-      ? 'bg-rose-500 text-white shadow-sm ring-2 ring-rose-300 animate-pulse'
+      ? 'bg-rose-500 text-white shadow-sm ring-2 ring-rose-200'
       : isEnglish
-      ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-2xs'
+      ? 'bg-sky-600 hover:bg-sky-700 text-white shadow-2xs'
       : 'bg-amber-500 hover:bg-amber-600 text-white shadow-2xs',
     secondary: isPlaying
-      ? 'bg-rose-100 text-rose-900 border border-rose-300 ring-2 ring-rose-200 animate-pulse'
+      ? 'bg-rose-100 text-rose-900 border border-rose-300 ring-2 ring-rose-200'
       : isEnglish
-      ? 'bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200/90'
-      : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80',
+      ? 'bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200'
+      : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200',
     ghost: isPlaying
-      ? 'text-rose-600 bg-rose-50 ring-1 ring-rose-200 animate-pulse'
+      ? 'text-rose-600 bg-rose-50 ring-1 ring-rose-200'
       : isEnglish
-      ? 'text-slate-500 hover:text-blue-600 hover:bg-blue-50'
-      : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50',
+      ? 'text-slate-500 hover:text-sky-700 hover:bg-sky-50'
+      : 'text-slate-500 hover:text-amber-700 hover:bg-amber-50',
   };
 
   const buttonText = getButtonText();

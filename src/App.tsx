@@ -47,7 +47,7 @@ export default function App() {
       if (!val) {
         const path = window.location.pathname.toLowerCase();
         const hash = window.location.hash.toLowerCase();
-        const m = path.match(/\/kelas([1-6])/) || hash.match(/\/kelas([1-6])/);
+        const m = path.match(/\/(?:kelas|grade)[-/]?([1-6])/) || hash.match(/\/(?:kelas|grade)[-/]?([1-6])/);
         if (m) {
           val = m[1];
         }
@@ -70,17 +70,7 @@ export default function App() {
   const initialConfig = getInitialMode();
   const [isSingleClassLock, setIsSingleClassLock] = useState<boolean>(initialConfig.isLocked);
   const [selectedGrade, setSelectedGrade] = useState<GradeLevel | null>(() => {
-    if (initialConfig.grade) return initialConfig.grade;
-    try {
-      const saved = localStorage.getItem('pintaria_grade');
-      if (saved) {
-        const num = parseInt(saved, 10);
-        if (num >= 1 && num <= 6) return num as GradeLevel;
-      }
-    } catch {
-      // Ignore
-    }
-    return null;
+    return initialConfig.grade || null;
   });
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -103,6 +93,10 @@ export default function App() {
     }
   });
 
+  const handleEarnStars = (amount: number) => {
+    setStarsCount((prev) => prev + amount);
+  };
+
   // Listen for browser navigation (popstate)
   useEffect(() => {
     const handlePopState = () => {
@@ -124,7 +118,6 @@ export default function App() {
     }
   }, [starsCount]);
 
-  // When a user picks a grade from any grid (Full bundling mode only)
   const handleSelectGradeFromKotak = (grade: GradeLevel) => {
     if (isSingleClassLock) return;
     sounds.playPop();
@@ -135,9 +128,9 @@ export default function App() {
       // Ignore
     }
     setCurrentTab('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Switch active grade without returning to the 6-box home screen (Full bundling mode only)
   const handleSelectGrade = (grade: GradeLevel) => {
     if (isSingleClassLock) return;
     sounds.playPop();
@@ -149,7 +142,6 @@ export default function App() {
     }
   };
 
-  // Return to Kotak-Kotak selection screen (menu awal yang pilih kelas - Full bundling mode only)
   const handleReturnToGradeSelection = () => {
     if (isSingleClassLock) return;
     sounds.playPop();
@@ -160,9 +152,9 @@ export default function App() {
       // Ignore
     }
     setCurrentTab('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Launch quiz from grade module or syllabus
   const handleStartQuizFromModule = (
     grade: GradeLevel,
     subject: SubjectId | 'all',
@@ -175,9 +167,9 @@ export default function App() {
     setQuizInitialStrand(strand);
     setQuizInitialTopic(topic);
     setCurrentTab('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Launch question bank from grade module or syllabus
   const handleOpenBankFromModule = (
     grade: GradeLevel,
     subject: SubjectId | 'all',
@@ -188,28 +180,28 @@ export default function App() {
     setBankInitialSubject(subject);
     setBankInitialStrand(strand);
     setCurrentTab('bank');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Launch print worksheet from grade module
   const handleOpenPrintFromModule = (grade: GradeLevel, subject: SubjectId) => {
     sounds.playPop();
     setSelectedGrade(grade);
     setPrintInitialSubject(subject);
     setCurrentTab('print');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Return to class module
   const handleReturnToClassModule = () => {
     sounds.playPop();
     setCurrentTab('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Active grade to use in Quiz/Bank/Print if user hasn't selected one yet (default to 1)
   const effectiveGrade: GradeLevel = selectedGrade || 1;
   const activeCurriculumMeta = CURRICULUM_METAS[selectedCurriculum] || CURRICULUM_METAS.merdeka;
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] text-slate-800 flex flex-col font-sans selection:bg-amber-200 w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#FFFBF2] text-slate-800 flex flex-col font-sans selection:bg-amber-200 w-full max-w-full overflow-x-hidden">
       {/* Top Bar Navigation */}
       <Navbar
         currentTab={currentTab}
@@ -225,28 +217,9 @@ export default function App() {
         onSelectCurriculum={handleSelectCurriculum}
       />
 
-      {/* Access Package Notice Banner */}
-      {isSingleClassLock ? (
-        <div className="bg-amber-100 border-b border-amber-300/80 text-amber-950 py-1.5 px-3 sm:px-6 text-center text-xs font-bold flex items-center justify-center gap-2 shadow-2xs">
-          <span>🔒</span>
-          <span>Akses Paket Khusus: {selectedCurriculum === 'cambridge' ? `Stage ${effectiveGrade}` : selectedCurriculum === 'singapore' ? `Primary ${effectiveGrade}` : `Kelas ${effectiveGrade} SD`}</span>
-          <span className="hidden sm:inline text-amber-800 text-[11px] font-normal">
-            · Seluruh modul materi, latihan soal, kuis, dan LKPD aktif khusus untuk jenjang ini.
-          </span>
-        </div>
-      ) : (
-        <div className="bg-amber-500/10 border-b border-amber-200 text-amber-950 py-1.5 px-3 sm:px-6 text-center text-[11px] sm:text-xs font-bold flex items-center justify-center gap-2 shadow-2xs">
-          <span>⭐</span>
-          <span>Akses Paket: Full Bundling (Kelas 1 - 6 SD)</span>
-          <span className="hidden sm:inline text-slate-500 font-normal">
-            · Bebas memilih dan beralih ke semua jenjang kelas kapan saja.
-          </span>
-        </div>
-      )}
-
       {/* Main View Area */}
-      <main className="flex-1 pb-20 md:pb-8 w-full max-w-full overflow-x-hidden">
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 pt-3 sm:pt-6 w-full max-w-full">
+      <main className="flex-1 pb-24 md:pb-12 w-full max-w-full overflow-x-hidden">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-5 sm:pt-8 w-full max-w-full">
           {/* HOME TAB */}
           {currentTab === 'home' && (
             <>
@@ -254,8 +227,8 @@ export default function App() {
                 <GradeModuleView
                   grade={selectedGrade}
                   currentCurriculum={selectedCurriculum}
+                  onSelectCurriculum={handleSelectCurriculum}
                   isSingleClassLock={isSingleClassLock}
-                  onBackToGradeSelection={!isSingleClassLock ? handleReturnToGradeSelection : undefined}
                   onSelectGrade={handleSelectGrade}
                   onStartQuiz={handleStartQuizFromModule}
                   onOpenBank={handleOpenBankFromModule}
@@ -267,6 +240,8 @@ export default function App() {
                   onSelectGrade={handleSelectGradeFromKotak}
                   currentCurriculum={selectedCurriculum}
                   onSelectCurriculum={handleSelectCurriculum}
+                  onQuickQuiz={() => setCurrentTab('quiz')}
+                  onQuickPrint={() => setCurrentTab('print')}
                 />
               )}
             </>
@@ -280,6 +255,7 @@ export default function App() {
               initialStrand={quizInitialStrand}
               initialTopic={quizInitialTopic}
               onBackToClassModule={handleReturnToClassModule}
+              onEarnStars={handleEarnStars}
               currentCurriculum={selectedCurriculum}
               isSingleClassLock={isSingleClassLock}
             />
@@ -326,31 +302,35 @@ export default function App() {
         </div>
       </main>
 
-      {/* Clean Cheerful Footer */}
-      <footer className="border-t border-amber-200/60 bg-white/80 py-4 text-center text-xs text-slate-500 print:hidden mb-12 md:mb-0">
-        <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 text-center sm:text-left">
+      {/* Clean Friendly Footer */}
+      <footer className="border-t border-amber-200/60 bg-white py-6 text-xs text-slate-500 print:hidden mb-14 md:mb-0">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <div className="flex items-center gap-2 flex-wrap justify-center">
-            <span className="text-amber-500 font-bold">⭐ Pintaria SD</span>
+            <span className="font-display text-sm font-bold text-slate-800">⭐ Pintaria SD</span>
+            <span aria-hidden="true">·</span>
             <span>
-              · {activeCurriculumMeta.name} {activeCurriculumMeta.flag}{' '}
-              {isSingleClassLock ? `(Akses Paket: Kelas ${effectiveGrade} SD)` : '(Paket Lengkap: Kelas 1-6 SD)'}
+              {activeCurriculumMeta.name} {activeCurriculumMeta.flag}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {isSingleClassLock
+                ? `Paket Khusus Kelas ${effectiveGrade} SD`
+                : 'Paket Lengkap Kelas 1–6 SD'}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 text-slate-400 flex-wrap justify-center text-[11px] sm:text-xs">
+          <div className="flex items-center gap-2.5 text-slate-400 flex-wrap justify-center">
             <span>{activeCurriculumMeta.standard}</span>
-            <span>·</span>
-            <span>4.000+ Butir Soal Terverifikasi</span>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
+            <span>4.000+ Soal Terverifikasi</span>
+            <span aria-hidden="true">·</span>
             <span>LKPD Siap Cetak A4</span>
           </div>
         </div>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 mt-3 pt-3 border-t border-slate-100 text-center text-[11px] text-slate-400">
+          © PINTARIA. Seluruh hak dilindungi. Dilarang memperjualbelikan, menggandakan, membagikan, atau mendistribusikan produk ini tanpa izin.
+        </div>
       </footer>
-
-      {/* Mandatory Watermark Notice across all pages */}
-      <div className="bg-[#FFFDF7] border-t border-amber-200/80 py-2.5 px-4 text-center text-[11px] sm:text-xs font-semibold text-amber-950/85 tracking-wide print:hidden">
-        © PINTARIA. Seluruh hak dilindungi. Dilarang memperjualbelikan, menggandakan, membagikan, atau mendistribusikan produk ini tanpa izin
-      </div>
     </div>
   );
 }

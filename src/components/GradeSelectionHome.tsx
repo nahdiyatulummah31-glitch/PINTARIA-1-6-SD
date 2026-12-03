@@ -1,20 +1,31 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { GradeLevel, CurriculumId } from '../types/quiz';
 import { sounds } from '../utils/soundEffects';
-import { Sparkles, ArrowRight, BookOpen, Brain, Printer, CheckCircle } from 'lucide-react';
+import { ArrowRight, BookOpen, Gamepad2, Printer, Sparkles } from 'lucide-react';
 import { getQuestionsByGrade, CURRICULUM_METAS, getSubjectsByCurriculum } from '../data/questionBank';
+import heroKidsImg from '../assets/images/hero_pintaria_kids_1795868621559.jpg';
+import quizCardImg from '../assets/images/card_quiz_adventure_1795868621681.jpg';
+import worksheetCardImg from '../assets/images/card_worksheet_craft_1795868622105.jpg';
 
 interface GradeSelectionHomeProps {
   onSelectGrade: (grade: GradeLevel) => void;
   currentCurriculum: CurriculumId;
   onSelectCurriculum: (curriculum: CurriculumId) => void;
+  onQuickQuiz?: () => void;
+  onQuickPrint?: () => void;
 }
 
 export const GradeSelectionHome: React.FC<GradeSelectionHomeProps> = ({
   onSelectGrade,
   currentCurriculum,
   onSelectCurriculum,
+  onQuickQuiz,
+  onQuickPrint,
 }) => {
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [quizImgFailed, setQuizImgFailed] = useState(false);
+  const [printImgFailed, setPrintImgFailed] = useState(false);
+
   const activeCurriculum = CURRICULUM_METAS[currentCurriculum] || CURRICULUM_METAS.merdeka;
   const subjects = getSubjectsByCurriculum(currentCurriculum);
 
@@ -37,17 +48,17 @@ export const GradeSelectionHome: React.FC<GradeSelectionHomeProps> = ({
         'Stage 6 (Primary 6)',
       ];
       const descs = [
-        'Numbers to 20, 2D shapes, phonics, everyday materials, pushes & pulls, and digital devices.',
-        'Addition with regrouping, 3D shapes, regular past tense, animal habitats, and directional robotics.',
-        'Fact families, equivalent fractions, fronted adverbs, human skeleton, and Scratch block coding.',
-        'Decimals, rectilinear area, figurative similes, water cycle, thermal insulators, and conditionals.',
-        'Percentages, prime numbers, relative clauses, reversible changes, solar system, and binary logic.',
-        'Ratios, simple algebra, complex sentences, circulatory system, and computational thinking.',
+        'Angka 1–20, bentuk 2D, fonik dasar, mengenal benda, serta perangkat digital.',
+        'Penjumlahan bersusun, bangun 3D, cerita sederhana, habitat hewan, dan logika.',
+        'Pecahan senilai, kalimat berpola, kerangka tubuh manusia, dan blok coding.',
+        'Desimal, luas persegi panjang, siklus air, konduktor panas, dan percabangan.',
+        'Persentase, bilangan prima, tata surya, perubahan wujud, dan logika biner.',
+        'Rasio, aljabar dasar, kalimat majemuk, peredaran darah, dan berpikir komputasi.',
       ];
       return {
         title: titles[grade - 1],
         sub: `Cambridge Stage ${grade}`,
-        age: `Age ${grade + 5} – ${grade + 6} Years`,
+        age: `Usia ${grade + 5}–${grade + 6} Tahun`,
         desc: descs[grade - 1],
       };
     }
@@ -62,35 +73,34 @@ export const GradeSelectionHome: React.FC<GradeSelectionHomeProps> = ({
         'Primary 6 (P6)',
       ];
       const descs = [
-        'Number bonds to 10, part-whole models, living things, everyday materials, and grammar foundations.',
-        'Multiplication tables, 2-step bar models, butterfly cycles, human digestion, and past tense verbs.',
-        'Comparison models with difference, HCF, 3-stage life cycles, magnets, and reported speech.',
-        'Decimals, assumption method, water cycle, human heart, electromagnetism, and phrasal verbs.',
-        'Ratios, percentage discount & GST, plant reproduction, parallel circuits, and despite/unless synthesis.',
-        'Speed distance time, circles, constant difference heuristics, ecosystems, and PSLE transformation.',
+        'Number bonds ke-10, model bagian-utuh, makhluk hidup, dan dasar bahasa.',
+        'Tabel perkalian, bar model 2 langkah, daur hidup kupu-kupu, dan pencernaan.',
+        'Model perbandingan, FPB, magnet, daur hidup hewan, dan kalimat langsung.',
+        'Desimal, metode asumsi, siklus air, jantung manusia, dan elektromagnetik.',
+        'Rasio, diskon & persentase, perkembangbiakan tumbuhan, dan rangkaian listrik.',
+        'Kecepatan-jarak-waktu, lingkaran, heuristik PSLE, ekosistem, dan transformasi.',
       ];
       return {
         title: titles[grade - 1],
         sub: `Singapore P${grade}`,
-        age: `Age ${grade + 5} – ${grade + 6} Years`,
+        age: `Usia ${grade + 5}–${grade + 6} Tahun`,
         desc: descs[grade - 1],
       };
     }
 
-    // Default: Kurikulum Merdeka
     const descs = [
-      'Mengenal huruf, angka dasar, fonik, lingkungan sekitar, dan logika coding sederhana.',
-      'Penjumlahan bersusun, membaca lancar, siklus makhluk hidup, dan pola algoritma awal.',
-      'Perkalian & pembagian dasar, teks narasi, wujud zat, norma masyarakat, dan debugging.',
-      'Pecahan, energi & perubahannya, kearifan lokal, ide pokok paragraf, serta konsep perulangan.',
-      'Operasi pecahan campuran, sistem organ tubuh, teks eksplanasi, hak & kewajiban, serta logika percabangan.',
-      'Rasio & desimal, tata surya & listrik, pidato persuasif, nilai-nilai Pancasila, dan etika kecerdasan buatan.',
+      'Mengenal huruf, berhitung ceria, fonik, lingkungan sekitar, dan logika awal.',
+      'Penjumlahan & pengurangan, membaca lancar, makhluk hidup, dan pola sederhana.',
+      'Perkalian & pembagian seru, cerita narasi, wujud benda, norma, dan debugging.',
+      'Pecahan, energi & perubahannya, budaya lokal, ide pokok, dan perulangan.',
+      'Operasi pecahan, organ tubuh, teks eksplanasi, hak warga, dan percabangan.',
+      'Rasio & desimal, tata surya & listrik, pidato, Pancasila, dan etika digital.',
     ];
     const phases = ['Fase A', 'Fase A', 'Fase B', 'Fase B', 'Fase C', 'Fase C'];
     return {
       title: `Kelas ${grade} SD`,
       sub: phases[grade - 1],
-      age: `Usia ${grade + 5} – ${grade + 6} Tahun`,
+      age: `Usia ${grade + 5}–${grade + 6} Tahun`,
       desc: descs[grade - 1],
     };
   };
@@ -98,93 +108,164 @@ export const GradeSelectionHome: React.FC<GradeSelectionHomeProps> = ({
   const gradeCards: {
     grade: GradeLevel;
     emoji: string;
-    bgGradient: string;
-    borderColor: string;
-    accentColor: string;
-    badgeBg: string;
-    badgeText: string;
-    buttonColor: string;
+    numberBg: string;
+    cardTint: string;
+    borderHover: string;
+    btnStyle: string;
   }[] = [
     {
       grade: 1,
       emoji: '🌱',
-      bgGradient: 'from-emerald-50/80 to-white',
-      borderColor: 'border-emerald-300 hover:border-emerald-500',
-      accentColor: 'text-emerald-700',
-      badgeBg: 'bg-emerald-100',
-      badgeText: 'text-emerald-900',
-      buttonColor: 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_3px_0_#047857]',
+      numberBg: 'bg-emerald-500 text-white shadow-[0_3px_0_#047857]',
+      cardTint: 'bg-emerald-50/40',
+      borderHover: 'border-emerald-200 hover:border-emerald-400',
+      btnStyle: 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_4px_0_#047857]',
     },
     {
       grade: 2,
       emoji: '🌿',
-      bgGradient: 'from-teal-50/80 to-white',
-      borderColor: 'border-teal-300 hover:border-teal-500',
-      accentColor: 'text-teal-700',
-      badgeBg: 'bg-teal-100',
-      badgeText: 'text-teal-900',
-      buttonColor: 'bg-teal-500 hover:bg-teal-600 text-white shadow-[0_3px_0_#0f766e]',
+      numberBg: 'bg-teal-500 text-white shadow-[0_3px_0_#0f766e]',
+      cardTint: 'bg-teal-50/40',
+      borderHover: 'border-teal-200 hover:border-teal-400',
+      btnStyle: 'bg-teal-500 hover:bg-teal-600 text-white shadow-[0_4px_0_#0f766e]',
     },
     {
       grade: 3,
       emoji: '🌻',
-      bgGradient: 'from-amber-50/80 to-white',
-      borderColor: 'border-amber-300 hover:border-amber-500',
-      accentColor: 'text-amber-800',
-      badgeBg: 'bg-amber-100',
-      badgeText: 'text-amber-950',
-      buttonColor: 'bg-amber-500 hover:bg-amber-600 text-white shadow-[0_3px_0_#b45309]',
+      numberBg: 'bg-amber-500 text-white shadow-[0_3px_0_#b45309]',
+      cardTint: 'bg-amber-50/40',
+      borderHover: 'border-amber-200 hover:border-amber-400',
+      btnStyle: 'bg-amber-500 hover:bg-amber-600 text-white shadow-[0_4px_0_#b45309]',
     },
     {
       grade: 4,
       emoji: '🌲',
-      bgGradient: 'from-blue-50/80 to-white',
-      borderColor: 'border-blue-300 hover:border-blue-500',
-      accentColor: 'text-blue-800',
-      badgeBg: 'bg-blue-100',
-      badgeText: 'text-blue-950',
-      buttonColor: 'bg-blue-600 hover:bg-blue-700 text-white shadow-[0_3px_0_#1d4ed8]',
+      numberBg: 'bg-sky-500 text-white shadow-[0_3px_0_#0369a1]',
+      cardTint: 'bg-sky-50/40',
+      borderHover: 'border-sky-200 hover:border-sky-400',
+      btnStyle: 'bg-sky-500 hover:bg-sky-600 text-white shadow-[0_4px_0_#0369a1]',
     },
     {
       grade: 5,
       emoji: '🚀',
-      bgGradient: 'from-purple-50/80 to-white',
-      borderColor: 'border-purple-300 hover:border-purple-500',
-      accentColor: 'text-purple-800',
-      badgeBg: 'bg-purple-100',
-      badgeText: 'text-purple-950',
-      buttonColor: 'bg-purple-600 hover:bg-purple-700 text-white shadow-[0_3px_0_#6d28d9]',
+      numberBg: 'bg-indigo-500 text-white shadow-[0_3px_0_#4338ca]',
+      cardTint: 'bg-indigo-50/40',
+      borderHover: 'border-indigo-200 hover:border-indigo-400',
+      btnStyle: 'bg-indigo-500 hover:bg-indigo-600 text-white shadow-[0_4px_0_#4338ca]',
     },
     {
       grade: 6,
       emoji: '🎓',
-      bgGradient: 'from-rose-50/80 to-white',
-      borderColor: 'border-rose-300 hover:border-rose-500',
-      accentColor: 'text-rose-800',
-      badgeBg: 'bg-rose-100',
-      badgeText: 'text-rose-950',
-      buttonColor: 'bg-rose-600 hover:bg-rose-700 text-white shadow-[0_3px_0_#be123c]',
+      numberBg: 'bg-rose-500 text-white shadow-[0_3px_0_#be123c]',
+      cardTint: 'bg-rose-50/40',
+      borderHover: 'border-rose-200 hover:border-rose-400',
+      btnStyle: 'bg-rose-500 hover:bg-rose-600 text-white shadow-[0_4px_0_#be123c]',
     },
   ];
 
+  const scrollToGrades = () => {
+    sounds.playPop();
+    const el = document.getElementById('grade-grid-section');
+    el?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <div className="space-y-6 sm:space-y-8 pb-12">
-      {/* Curriculum Switcher Segmented Control */}
-      <div className="bg-white rounded-3xl p-3 sm:p-4 border-2 border-amber-200/80 shadow-xs">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 self-start sm:self-center">
-            <span className="text-xl">🌐</span>
-            <div>
-              <span className="text-xs font-black uppercase tracking-wider text-slate-800 block">
-                Pilih Standar Kurikulum
+    <div className="space-y-8 sm:space-y-10 pb-12 animate-fadeIn">
+      {/* Hero Banner: 2-Column Balanced Storybook Layout */}
+      <section className="rounded-3xl bg-white border-2 border-amber-200/80 shadow-sm overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+          {/* Left Copy & Primary CTA */}
+          <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-800 mb-3">
+              <span>{activeCurriculum.flag}</span>
+              <span>{activeCurriculum.name}</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-500 font-semibold">{activeCurriculum.standard}</span>
+            </div>
+
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 leading-tight text-balance">
+              Belajar Seru &amp; Asah Otak untuk Anak SD!
+            </h1>
+
+            <p className="mt-3 sm:mt-4 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+              Pilih kelasmu di bawah untuk menjelajahi materi bergambar, kuis interaktif bersuara, ribuan latihan soal asli, hingga lembar kerja (LKPD) siap cetak.
+            </p>
+
+            {/* Clean unboxed highlight metadata */}
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm font-semibold text-slate-600 tabular-nums">
+              <span className="flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>{subjects.length} Mata Pelajaran</span>
               </span>
-              <span className="text-[11px] text-slate-500">
-                Pilih kurikulum yang digunakan di sekolah anak Anda
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span>{totalCurriculumQuestions.toLocaleString('id-ID')} Soal Unik</span>
               </span>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span>LKPD Siap Cetak A4</span>
+            </div>
+
+            {/* Single Dominant CTA + Quiet Secondary Link */}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                onClick={scrollToGrades}
+                className="px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-white font-display font-bold text-sm sm:text-base shadow-[0_4px_0_#b45309] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer flex items-center gap-2 min-h-[48px]"
+              >
+                <span>Pilih Kelas Belajar</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              {onQuickQuiz && (
+                <button
+                  onClick={() => {
+                    sounds.playPop();
+                    onQuickQuiz();
+                  }}
+                  className="px-5 py-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-display font-bold text-sm sm:text-base transition-colors cursor-pointer flex items-center gap-2 min-h-[48px]"
+                >
+                  <Gamepad2 className="w-4 h-4 text-amber-600" />
+                  <span>Langsung Main Kuis</span>
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl w-full sm:w-auto">
+          {/* Right Storybook Illustration */}
+          <div className="lg:col-span-6 bg-amber-50/60 p-4 sm:p-6 flex items-center justify-center">
+            {!heroImgFailed ? (
+              <img
+                src={heroKidsImg}
+                alt="Anak-anak SD belajar bersama dengan buku cerita, globe, balok angka, dan kaca pembesar di kelas yang cerah"
+                referrerPolicy="no-referrer"
+                onError={() => setHeroImgFailed(true)}
+                className="w-full h-56 sm:h-72 lg:h-full max-h-[380px] object-cover rounded-2xl border border-amber-200/70 shadow-xs"
+              />
+            ) : (
+              <div className="w-full h-56 sm:h-72 lg:h-full min-h-[260px] rounded-2xl bg-gradient-to-br from-amber-100 via-yellow-50 to-sky-100 border border-amber-200 flex flex-col items-center justify-center p-6 text-center">
+                <span className="text-5xl mb-3">🎒</span>
+                <span className="font-display text-lg font-bold text-slate-800">
+                  Petualangan Belajar Kelas 1–6 SD
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Curriculum Switcher Toolbar */}
+      <section className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+              Pilih Standar Kurikulum Sekolah
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Materi &amp; soal otomatis menyesuaikan standar kurikulum yang dipilih.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 p-1.5 bg-slate-100 rounded-2xl w-full md:w-auto">
             {(['merdeka', 'cambridge', 'singapore'] as CurriculumId[]).map((cId) => {
               const meta = CURRICULUM_METAS[cId];
               const isSelected = currentCurriculum === cId;
@@ -195,69 +276,33 @@ export const GradeSelectionHome: React.FC<GradeSelectionHomeProps> = ({
                     sounds.playPop();
                     onSelectCurriculum(cId);
                   }}
-                  className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap min-h-[42px] ${
                     isSelected
-                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                   }`}
                 >
-                  <span className="text-sm">{meta.flag}</span>
+                  <span aria-hidden="true" className="text-base">{meta.flag}</span>
                   <span>{meta.name}</span>
                 </button>
               );
             })}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Hero Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-amber-500 via-amber-400 to-yellow-400 p-6 sm:p-8 text-amber-950 shadow-md">
-        <div className="relative z-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-amber-100/90 border border-amber-300/80 px-3 py-1 text-xs font-black tracking-wide text-amber-950 shadow-2xs mb-3">
-            <span>{activeCurriculum.flag}</span>
-            <span>{activeCurriculum.name}</span>
-            <span>•</span>
-            <span>{activeCurriculum.standard}</span>
-          </div>
-
-          <h1 className="font-display text-2xl sm:text-4xl font-black tracking-tight text-slate-950 leading-tight">
-            Pilih Jenjang {activeCurriculum.gradeNaming}
-          </h1>
-          <p className="mt-2 text-xs sm:text-sm font-semibold text-amber-950/90 leading-relaxed max-w-2xl">
-            {activeCurriculum.description} Tersedia {subjects.length} mata pelajaran terstruktur dengan ribuan latihan soal terverifikasi, kuis interaktif, dan lembar kerja cetak siap pakai.
+      {/* 6-Grade Cards Grid */}
+      <section id="grade-grid-section" className="scroll-mt-20">
+        <div className="mb-5">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+            Pilih Kelasmu ({activeCurriculum.gradeNaming})
+          </h2>
+          <p className="text-sm text-slate-600 mt-1">
+            Klik salah satu kartu kelas di bawah untuk mulai belajar dan bermain kuis.
           </p>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2 pt-2 border-t border-amber-600/20 text-[11px] font-bold">
-            <span className="bg-white/80 rounded-lg px-2.5 py-1 shadow-2xs">
-              ✓ {subjects.length} Mata Pelajaran ({totalCurriculumQuestions.toLocaleString('id-ID')} Butir Soal Terverifikasi)
-            </span>
-            <span className="bg-white/80 rounded-lg px-2.5 py-1 shadow-2xs text-emerald-950">
-              ✓ 100% Unik & Bebas Soal Berulang
-            </span>
-            <span className="bg-white/80 rounded-lg px-2.5 py-1 shadow-2xs">
-              ✓ Lembar Kerja LKPD Siap Cetak A4
-            </span>
-            <span className="bg-white/80 rounded-lg px-2.5 py-1 shadow-2xs">
-              ✓ Kuis Interaktif & Bank Soal Lengkap
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 6-Grade Cards Grid (Kotak-Kotak 1-6) */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 font-display">
-              Modul Per Jenjang ({activeCurriculum.gradeNaming})
-            </h2>
-            <p className="text-xs text-slate-500">
-              Pilih kelas untuk membuka paket modul lengkap latihan soal dan LKPD
-            </p>
-          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {gradeCards.map((card) => {
             const details = getGradeCardDetails(card.grade);
             const totalQuestions = getQuestionsByGrade(card.grade, currentCurriculum).length;
@@ -265,75 +310,150 @@ export const GradeSelectionHome: React.FC<GradeSelectionHomeProps> = ({
             return (
               <div
                 key={card.grade}
-                onClick={() => {
-                  sounds.playPop();
-                  onSelectGrade(card.grade);
+                onClick={() => onSelectGrade(card.grade)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectGrade(card.grade);
+                  }
                 }}
-                className={`relative flex flex-col justify-between rounded-3xl border-2 ${card.borderColor} bg-gradient-to-b ${card.bgGradient} p-5 sm:p-6 shadow-xs hover:shadow-md transition-all duration-200 group cursor-pointer`}
+                className={`flex flex-col justify-between rounded-3xl border-2 ${card.borderHover} ${card.cardTint} bg-white p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}
               >
                 <div>
-                  {/* Top Bar inside card */}
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-3xl sm:text-4xl p-2 rounded-2xl bg-white shadow-2xs border border-slate-100">
-                        {card.emoji}
-                      </span>
+                  {/* Big Tactile Grade Number + Emoji */}
+                  <div className="flex items-center justify-between gap-3 mb-4">
+                    <div className="flex items-center gap-3.5">
+                      <div
+                        className={`flex h-14 w-14 items-center justify-center rounded-2xl font-display text-2xl font-bold tabular-nums shrink-0 ${card.numberBg}`}
+                      >
+                        {card.grade}
+                      </div>
                       <div>
-                        <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${card.badgeBg} ${card.badgeText}`}>
-                          {details.sub}
-                        </span>
-                        <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-                          {details.age}
+                        <h3 className="font-display text-xl font-bold text-slate-900 group-hover:text-amber-700 transition-colors leading-tight">
+                          {details.title}
+                        </h3>
+                        <div className="text-xs font-medium text-slate-500 mt-0.5">
+                          {details.sub} · {details.age}
                         </div>
                       </div>
                     </div>
-                    <span className="text-xs font-black px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-slate-800 shadow-2xs">
-                      {totalQuestions} Soal
+                    <span className="text-3xl shrink-0" aria-hidden="true">
+                      {card.emoji}
                     </span>
                   </div>
 
-                  {/* Title & Desc */}
-                  <h3 className="text-lg sm:text-xl font-black text-slate-900 font-display mb-1 group-hover:text-amber-600 transition-colors">
-                    {details.title}
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed mb-4 line-clamp-2">
+                  {/* Friendly Description */}
+                  <p className="text-sm text-slate-600 leading-relaxed mb-5 line-clamp-2">
                     {details.desc}
                   </p>
-
-                  {/* Subject Badges Preview */}
-                  <div className="flex flex-wrap gap-1 mb-4">
-                    {subjects.slice(0, 5).map((s) => (
-                      <span
-                        key={s.id}
-                        className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/90 border border-slate-200 text-slate-700"
-                      >
-                        {s.shortName}
-                      </span>
-                    ))}
-                    {subjects.length > 5 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/90 border border-slate-200 text-slate-500">
-                        +{subjects.length - 5}
-                      </span>
-                    )}
-                  </div>
                 </div>
 
-                {/* Open Grade Button */}
-                <button
-                  onClick={() => {
-                    sounds.playPop();
-                    onSelectGrade(card.grade);
-                  }}
-                  className={`w-full py-2.5 sm:py-3 px-4 rounded-2xl font-black text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${card.buttonColor} active:translate-y-0.5 active:shadow-none`}
-                >
-                  <span>Buka Modul {details.title}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                <div className="space-y-3 pt-3 border-t border-slate-100">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 tabular-nums">
+                    <span>{subjects.length} Mata Pelajaran</span>
+                    <span className="font-bold text-slate-700">{totalQuestions} Soal Siap Latihan</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectGrade(card.grade);
+                    }}
+                    className={`w-full py-3 px-4 rounded-2xl font-display font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[46px] active:translate-y-0.5 active:shadow-none ${card.btnStyle}`}
+                  >
+                    <span>Masuk {details.title}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
+
+      {/* 2-Card Activity Spotlight Strip */}
+      {(onQuickQuiz || onQuickPrint) && (
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          {onQuickQuiz && (
+            <div className="rounded-3xl bg-white border border-slate-200/80 overflow-hidden shadow-xs flex flex-col sm:flex-row items-stretch">
+              <div className="sm:w-44 bg-amber-50 shrink-0">
+                {!quizImgFailed ? (
+                  <img
+                    src={quizCardImg}
+                    alt="Piala bintang emas dan buku kuis matematika"
+                    referrerPolicy="no-referrer"
+                    onError={() => setQuizImgFailed(true)}
+                    className="w-full h-40 sm:h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-40 sm:h-full flex items-center justify-center text-4xl">🏆</div>
+                )}
+              </div>
+              <div className="p-5 sm:p-6 flex flex-col justify-between flex-1">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-slate-900">
+                    Tantangan Kuis Interaktif
+                  </h3>
+                  <p className="text-sm text-slate-600 mt-1 leading-relaxed">
+                    Kumpulkan bintang dengan menjawab kuis seru lengkap dengan suara pembaca soal dan penjelasan.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    sounds.playPop();
+                    onQuickQuiz();
+                  }}
+                  className="mt-4 self-start inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-xs sm:text-sm transition-colors cursor-pointer min-h-[42px]"
+                >
+                  <Gamepad2 className="w-4 h-4" />
+                  <span>Main Kuis Sekarang</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {onQuickPrint && (
+            <div className="rounded-3xl bg-white border border-slate-200/80 overflow-hidden shadow-xs flex flex-col sm:flex-row items-stretch">
+              <div className="sm:w-44 bg-sky-50 shrink-0">
+                {!printImgFailed ? (
+                  <img
+                    src={worksheetCardImg}
+                    alt="Lembar kerja anak SD siap cetak dengan pensil warna dan penggaris"
+                    referrerPolicy="no-referrer"
+                    onError={() => setPrintImgFailed(true)}
+                    className="w-full h-40 sm:h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-40 sm:h-full flex items-center justify-center text-4xl">🖨️</div>
+                )}
+              </div>
+              <div className="p-5 sm:p-6 flex flex-col justify-between flex-1">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-slate-900">
+                    Cetak Lembar Kerja (LKPD)
+                  </h3>
+                  <p className="text-sm text-slate-600 mt-1 leading-relaxed">
+                    Unduh PDF atau cetak soal latihan ukuran A4 lengkap dengan kunci jawaban untuk belajar tanpa layar.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    sounds.playPop();
+                    onQuickPrint();
+                  }}
+                  className="mt-4 self-start inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs sm:text-sm transition-colors cursor-pointer min-h-[42px]"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Buat Lembar Kerja</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

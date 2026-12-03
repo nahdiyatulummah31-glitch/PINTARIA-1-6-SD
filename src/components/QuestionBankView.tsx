@@ -8,10 +8,9 @@ import {
   BookOpen,
   Copy,
   Check,
-  ArrowLeft,
-  Filter,
+  Lock,
 } from 'lucide-react';
-import { Question, SubjectId, GradeLevel, CurriculumId } from '../types/quiz';
+import { Question, SubjectId, CurriculumId } from '../types/quiz';
 import {
   CURRICULUM_METAS,
   ALL_SUBJECT_METAS,
@@ -36,7 +35,6 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   initialSubject = 'all',
   initialGrade = 'all',
   initialStrand,
-  onBackToClassModule,
   currentCurriculum = 'merdeka',
   isSingleClassLock = false,
 }) => {
@@ -48,7 +46,6 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [showImageOnly, setShowImageOnly] = useState<boolean>(false);
-  const [selectedRegionalLang, setSelectedRegionalLang] = useState<string>('all');
   const [bookmarkedIds, setBookmarkedIds] = useState<Record<string, boolean>>({});
   const [expandedAnswers, setExpandedAnswers] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -68,20 +65,22 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   }, []);
 
   useEffect(() => {
-    if (initialGrade) setSelectedGrade(initialGrade);
-  }, [initialGrade]);
+    if (isSingleClassLock) {
+      setSelectedGrade(initialGrade !== 'all' ? initialGrade : 1);
+    } else if (initialGrade) {
+      setSelectedGrade(initialGrade);
+    }
+  }, [initialGrade, isSingleClassLock]);
 
   useEffect(() => {
     if (currentCurriculum) setSelectedCurriculum(currentCurriculum);
   }, [currentCurriculum]);
 
-  // Available subjects based on selected curriculum
   const availableSubjects = useMemo(() => {
     if (selectedCurriculum === 'all') return ALL_SUBJECT_METAS;
     return getSubjectsByCurriculum(selectedCurriculum);
   }, [selectedCurriculum]);
 
-  // Available strands based on current selection
   const availableStrands = useMemo(() => {
     const pool = filterQuestions({
       curriculum: selectedCurriculum,
@@ -95,7 +94,6 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     return Array.from(strands);
   }, [selectedCurriculum, selectedSubject, selectedGrade]);
 
-  // Filter logic using filterQuestions
   const filtered = useMemo(() => {
     return filterQuestions({
       curriculum: selectedCurriculum,
@@ -105,9 +103,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       difficulty: selectedDifficulty,
       searchQuery,
       hasImageOnly: showImageOnly,
-      regionalLanguage: selectedSubject === 'daerah' ? selectedRegionalLang : 'all',
+      regionalLanguage: 'all',
     });
-  }, [selectedCurriculum, selectedSubject, selectedGrade, selectedStrand, selectedDifficulty, searchQuery, showImageOnly, selectedRegionalLang]);
+  }, [selectedCurriculum, selectedSubject, selectedGrade, selectedStrand, selectedDifficulty, searchQuery, showImageOnly]);
 
   const toggleBookmark = (id: string) => {
     sounds.playPop();
@@ -123,14 +121,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     sounds.playPop();
     const formatted =
       `[${q.curriculum ? q.curriculum.toUpperCase() : 'SD'} - Kelas ${q.grade} - ${q.topic}]\n` +
-      (q.competency ? `CP/Kompetensi: ${q.competency}\n` : '') +
-      (q.indicator ? `Indikator: ${q.indicator}\n` : '') +
-      (q.cognitiveLevel ? `Level Kognitif: ${q.cognitiveLevel} | Tipe: ${q.questionType || 'Pilihan Ganda'}\n` : '') +
       `Pertanyaan: ${q.question}\n` +
       q.options.map((opt, i) => `${String.fromCharCode(65 + i)}. ${opt}`).join('\n') +
       `\nKunci: ${String.fromCharCode(65 + q.correctIndex)}. ${q.options[q.correctIndex]}\n` +
-      `Pembahasan: ${q.explanation}\n` +
-      (q.source ? `Sumber: ${q.source}` : '');
+      `Pembahasan: ${q.explanation}`;
     navigator.clipboard.writeText(formatted);
     setCopiedId(q.id);
     setTimeout(() => setCopiedId(null), 1800);
@@ -141,35 +135,29 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-3 sm:px-6 py-3 sm:py-6 animate-fadeIn pb-16">
-      {/* Header and Quick Stats */}
-      <div className="mb-4 sm:mb-6 rounded-2xl sm:rounded-3xl border-2 border-slate-200 bg-white p-3.5 sm:p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-3.5 sm:mb-5">
+    <div className="mx-auto max-w-5xl px-2 sm:px-4 py-3 sm:py-6 animate-fadeIn pb-16">
+      {/* Header and Filters */}
+      <div className="mb-6 rounded-3xl border border-amber-200/80 bg-white p-5 sm:p-7 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-lg sm:text-xl">📚</span>
-              <h1 className="font-display text-lg sm:text-2xl font-extrabold text-slate-900">
-                Bank Soal Lengkap SD Multi-Kurikulum
-              </h1>
-            </div>
-            <p className="text-xs text-slate-500">
-              Koleksi butir soal autentik Kurikulum Merdeka, Cambridge Primary, & Singapore Primary dengan kunci & pembahasan lengkap.
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+              Bank Soal &amp; Pembahasan
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              Baca soal latihan lengkap dengan kunci jawaban dan pembahasan yang mudah dipahami.
             </p>
           </div>
 
-          <div className="flex items-center self-start sm:self-auto gap-2 bg-amber-50 border border-amber-200 px-3 py-1 rounded-xl sm:rounded-2xl">
-            <span className="text-xs sm:text-sm font-bold text-amber-800">
-              Menampilkan {filtered.length} Soal
-            </span>
+          <div className="text-sm font-bold text-amber-800 tabular-nums shrink-0">
+            Menampilkan {filtered.length.toLocaleString('id-ID')} Soal
           </div>
         </div>
 
-        {/* Filter Bar */}
-        <div className="space-y-3 pt-3 border-t border-slate-100">
+        <div className="space-y-4 pt-4 border-t border-slate-100">
           {/* Curriculum Filter Row */}
           <div>
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1.5">
-              Pilih Kurikulum:
+            <span className="text-xs font-bold text-slate-600 block mb-2">
+              Kurikulum
             </span>
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -178,13 +166,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   setSelectedCurriculum('all');
                   setSelectedSubject('all');
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer min-h-[38px] ${
                   selectedCurriculum === 'all'
-                    ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
+                    ? 'bg-amber-500 text-white border-amber-600'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                🌐 Semua Kurikulum
+                Semua Kurikulum
               </button>
               {(['merdeka', 'cambridge', 'singapore'] as CurriculumId[]).map((cId) => {
                 const meta = CURRICULUM_METAS[cId];
@@ -197,13 +185,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                       setSelectedCurriculum(cId);
                       setSelectedSubject('all');
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border flex items-center gap-1.5 cursor-pointer min-h-[38px] ${
                       isSelected
-                        ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
+                        ? 'bg-amber-500 text-white border-amber-600'
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    <span>{meta.flag}</span>
+                    <span aria-hidden="true">{meta.flag}</span>
                     <span>{meta.name}</span>
                   </button>
                 );
@@ -213,8 +201,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
           {/* Subject Filter */}
           <div>
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1.5">
-              Pilih Mata Pelajaran:
+            <span className="text-xs font-bold text-slate-600 block mb-2">
+              Mata Pelajaran
             </span>
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -222,9 +210,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   sounds.playPop();
                   setSelectedSubject('all');
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer min-h-[38px] ${
                   selectedSubject === 'all'
-                    ? 'bg-sky-500 text-white border-sky-600 shadow-2xs'
+                    ? 'bg-sky-600 text-white border-sky-700'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -239,13 +227,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                       sounds.playPop();
                       setSelectedSubject(s.id);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border flex items-center gap-1.5 cursor-pointer min-h-[38px] ${
                       isSelected
-                        ? 'bg-sky-500 text-white border-sky-600 shadow-2xs'
+                        ? 'bg-sky-600 text-white border-sky-700'
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    <span>{s.icon}</span>
+                    <span aria-hidden="true">{s.icon}</span>
                     <span>{s.shortName || s.name}</span>
                   </button>
                 );
@@ -253,11 +241,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             </div>
           </div>
 
-          {/* Syllabus Strand Filter (if available) */}
+          {/* Syllabus Strand Filter */}
           {availableStrands.length > 0 && (
             <div>
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1.5">
-                Untaian Silabus (Strand):
+              <span className="text-xs font-bold text-slate-600 block mb-2">
+                Bab / Bagian Silabus
               </span>
               <div className="flex flex-wrap gap-1.5">
                 <button
@@ -265,13 +253,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                     sounds.playPop();
                     setSelectedStrand('all');
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors border cursor-pointer min-h-[36px] ${
                     selectedStrand === 'all'
-                      ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
+                      ? 'bg-amber-500 text-white border-amber-600'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  Semua Untaian
+                  Semua Bagian
                 </button>
                 {availableStrands.map((strand) => (
                   <button
@@ -280,35 +268,32 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                       sounds.playPop();
                       setSelectedStrand(strand);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1 cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors border cursor-pointer min-h-[36px] ${
                       selectedStrand === strand
-                        ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300 hover:bg-amber-50/50'
+                        ? 'bg-amber-500 text-white border-amber-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300'
                     }`}
                   >
-                    <span>🏷️</span>
-                    <span>{strand}</span>
+                    {strand}
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Grade, Search box, Difficulty Filter & Illustrated Questions Toggle */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2">
+          {/* Grade, Search, Difficulty, Image Filter */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2">
             <div className="sm:col-span-3">
               {isSingleClassLock ? (
-                <div
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-950 font-bold flex items-center justify-between"
-                  title="Akses terkunci sesuai paket pembelian"
-                >
-                  <span>🔒 Kelas {lockedGradeValue} SD (Paket Terkunci)</span>
+                <div className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-950 font-bold flex items-center gap-2 min-h-[42px]">
+                  <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Khusus Kelas {lockedGradeValue} SD</span>
                 </div>
               ) : (
                 <select
                   value={selectedGrade}
                   onChange={(e) => setSelectedGrade(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 focus:bg-white focus:border-amber-400 focus:outline-hidden font-bold"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-amber-400 focus:outline-none font-bold min-h-[42px]"
                 >
                   <option value="all">Semua Kelas</option>
                   <option value="1">Kelas / Stage 1</option>
@@ -320,43 +305,45 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                 </select>
               )}
             </div>
-            <div className="sm:col-span-5 relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+
+            <div className="sm:col-span-4 relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Cari topik atau kata kunci soal..."
+                placeholder="Cari kata kunci soal..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-amber-400 focus:outline-hidden"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-amber-400 focus:outline-none min-h-[42px]"
               />
             </div>
+
             <div className="sm:col-span-2">
               <select
                 value={selectedDifficulty}
                 onChange={(e) => setSelectedDifficulty(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 focus:bg-white focus:border-amber-400 focus:outline-hidden font-medium"
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-700 focus:bg-white focus:border-amber-400 focus:outline-none font-semibold min-h-[42px]"
               >
-                <option value="all">Semua Kesulitan</option>
+                <option value="all">Semua Level</option>
                 <option value="Mudah">Mudah</option>
                 <option value="Sedang">Sedang</option>
                 <option value="Tantangan">Tantangan</option>
               </select>
             </div>
+
             <div className="sm:col-span-3">
               <button
                 onClick={() => {
                   sounds.playPop();
                   setShowImageOnly(!showImageOnly);
                 }}
-                className={`w-full px-3 py-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs ${
+                className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition-colors border flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] ${
                   showImageOnly
-                    ? 'bg-amber-400 border-amber-500 text-amber-950 font-black'
+                    ? 'bg-amber-400 border-amber-500 text-slate-900'
                     : 'bg-white border-amber-300 text-amber-900 hover:bg-amber-50'
                 }`}
-                title="Tampilkan soal-soal edisi baru inovatif"
               >
                 <span>✨</span>
-                <span>{showImageOnly ? 'Semua Soal' : 'Soal Inovatif Baru'}</span>
+                <span>{showImageOnly ? 'Tampilkan Semua' : 'Soal Bergambar'}</span>
               </button>
             </div>
           </div>
@@ -366,9 +353,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       {/* Questions List */}
       {filtered.length === 0 ? (
         <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white p-12 text-center">
-          <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <h3 className="font-extrabold text-slate-800 text-base">Tidak ada soal ditemukan</h3>
-          <p className="text-xs text-slate-500 mt-1">Coba ubah pilihan kurikulum, kelas, atau kata kunci pencarian.</p>
+          <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+          <h3 className="font-display font-bold text-slate-800 text-lg">Tidak ada soal ditemukan</h3>
+          <p className="text-sm text-slate-500 mt-1">
+            Coba pilih kelas, pelajaran, atau kata kunci lain.
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -378,38 +367,29 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             const isCopied = copiedId === q.id;
             const meta = getSubjectMeta(q.subject);
             const curr = q.curriculum || 'merdeka';
-            const currFlag = curr === 'cambridge' ? '🇬🇧' : curr === 'singapore' ? '🇸🇬' : '🇮🇩';
 
             return (
               <div
                 key={q.id}
-                className="rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-2xs hover:border-slate-300 transition-all"
+                className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs hover:border-amber-300 transition-colors"
               >
-                {/* Card Top Metadata */}
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs">
-                      {idx + 1}
+                {/* Clean Unboxed Metadata Header */}
+                <div className="flex items-start sm:items-center justify-between gap-3 mb-3.5">
+                  <div className="text-xs font-semibold text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+                    <strong className="text-slate-900 font-display text-sm">#{idx + 1}</strong>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {curr === 'cambridge' ? 'Cambridge' : curr === 'singapore' ? 'Singapore' : 'Merdeka'} · Kelas {q.grade}
                     </span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                      {currFlag} {curr.toUpperCase()} · Kls {q.grade}
+                    <span aria-hidden="true">·</span>
+                    <span className="text-sky-700 font-bold">
+                      {meta.shortName || meta.name}
                     </span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-100 flex items-center gap-1">
-                      <span>{meta.icon}</span>
-                      <span>{meta.shortName || meta.name}</span>
-                    </span>
-                    {q.syllabusStrand && (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200">
-                        📋 {q.syllabusStrand}
-                      </span>
-                    )}
-                    <span className="text-[11px] text-slate-500 font-semibold hidden sm:inline">
-                      • {q.topic}
-                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{q.topic}</span>
                   </div>
 
-                  <div className="flex items-center gap-1">
-                    {/* Read Aloud Button */}
+                  <div className="flex items-center gap-1 shrink-0">
                     <ReadAloudButton
                       text={q.question}
                       options={q.options}
@@ -421,20 +401,18 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                       title="Dengarkan soal & pilihan jawaban"
                     />
 
-                    {/* Copy Button */}
                     <button
                       onClick={() => copyQuestion(q)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-                      title="Salin soal ke clipboard"
+                      className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      title="Salin soal"
                     >
                       {isCopied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                     </button>
 
-                    {/* Bookmark Button */}
                     <button
                       onClick={() => toggleBookmark(q.id)}
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        isBookmarked ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+                      className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                        isBookmarked ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
                       }`}
                       title="Simpan soal"
                     >
@@ -443,91 +421,71 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   </div>
                 </div>
 
-                {/* Question Illustration if any */}
+                {/* Illustration if any */}
                 {(q.imageKey || q.imageUrl) && (
                   <QuestionIllustration
                     imageKey={q.imageKey}
                     imageCaption={q.imageCaption}
                     imageUrl={q.imageUrl}
-                    className="mb-3.5"
+                    className="mb-4"
                   />
                 )}
 
                 {/* Question Body */}
-                <p className="font-display font-bold text-slate-900 text-sm sm:text-base leading-snug mb-3">
+                <p className="font-display font-bold text-slate-900 text-base sm:text-lg leading-snug mb-4">
                   {q.question}
                 </p>
 
-                {/* Options List */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                {/* Options */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
                   {q.options.map((opt, optIdx) => {
                     const isCorrect = isExpanded && optIdx === q.correctIndex;
                     return (
                       <div
                         key={optIdx}
-                        className={`p-2.5 rounded-xl border text-xs flex items-start gap-2 transition-all ${
+                        className={`p-3 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 transition-colors ${
                           isCorrect
                             ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-bold'
-                            : 'bg-slate-50/60 border-slate-100 text-slate-700'
+                            : 'bg-slate-50/70 border-slate-200/70 text-slate-700'
                         }`}
                       >
-                        <span className="font-bold text-slate-400 shrink-0">
+                        <span className="font-bold text-slate-500 shrink-0">
                           {String.fromCharCode(65 + optIdx)}.
                         </span>
-                        <span className="leading-tight">{opt}</span>
+                        <span className="leading-snug">{opt}</span>
                         {isCorrect && (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-auto" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 ml-auto" />
                         )}
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Toggle Answer and Explanation */}
+                {/* Answer Toggle */}
                 <div>
                   <button
                     onClick={() => toggleExpand(q.id)}
-                    className="text-xs font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1 cursor-pointer transition-colors"
+                    className="text-xs sm:text-sm font-bold text-amber-700 hover:text-amber-900 inline-flex items-center gap-1.5 cursor-pointer py-1.5 transition-colors"
                   >
                     <span>{isExpanded ? 'Sembunyikan Pembahasan' : 'Lihat Kunci & Pembahasan'}</span>
-                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
 
                   {isExpanded && (
-                    <div className="mt-2.5 p-3 rounded-2xl bg-amber-50/80 border border-amber-200/60 text-xs text-amber-950 space-y-2 animate-fadeIn">
+                    <div className="mt-2.5 p-4 rounded-2xl bg-amber-50/80 border border-amber-200/70 text-xs sm:text-sm text-amber-950 space-y-2 animate-fadeIn">
                       <p className="font-bold text-amber-900">
                         Kunci Jawaban: {String.fromCharCode(65 + q.correctIndex)}. {q.options[q.correctIndex]}
                       </p>
-                      <p className="leading-relaxed text-amber-950/90">{q.explanation}</p>
-                      {(q.cognitiveLevel || q.questionType || q.materiId) && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-amber-200/40 text-[11px]">
-                          {q.cognitiveLevel && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold">
-                              🧠 {q.cognitiveLevel}
-                            </span>
+                      <p className="leading-relaxed">{q.explanation}</p>
+                      {(q.cognitiveLevel || q.questionType || q.indicator) && (
+                        <div className="pt-2 border-t border-amber-200/50 text-xs text-amber-900/80 space-y-1">
+                          {(q.cognitiveLevel || q.questionType) && (
+                            <div>
+                              {[q.cognitiveLevel, q.questionType].filter(Boolean).join(' · ')}
+                            </div>
                           )}
-                          {q.questionType && (
-                            <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-900 font-bold">
-                              📝 {q.questionType}
-                            </span>
-                          )}
-                          {q.materiId && (
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[10px]">
-                              ID: {q.materiId}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {(q.indicator || q.competency || q.source) && (
-                        <div className="pt-1.5 border-t border-amber-200/40 space-y-1 text-[11px] text-amber-900/90">
                           {q.indicator && (
-                            <p><strong className="text-amber-950">Indikator:</strong> {q.indicator}</p>
-                          )}
-                          {q.competency && (
-                            <p><strong className="text-amber-950">CP/Kompetensi:</strong> {q.competency}</p>
-                          )}
-                          {q.source && (
-                            <p className="text-[10px] text-slate-600 italic"><strong className="text-slate-800 not-italic">Sumber:</strong> {q.source}</p>
+                            <p><strong>Indikator:</strong> {q.indicator}</p>
                           )}
                         </div>
                       )}

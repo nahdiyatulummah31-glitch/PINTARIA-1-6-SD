@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import confetti from 'canvas-confetti';
 import {
-  Sparkles,
   Award,
   RotateCcw,
   CheckCircle2,
@@ -9,16 +8,19 @@ import {
   HelpCircle,
   PenTool,
   ArrowRight,
-  ArrowLeft,
   LogOut,
+  Star,
+  Flame,
+  Lock,
 } from 'lucide-react';
 import { Question, SubjectId, GradeLevel, CurriculumId } from '../types/quiz';
-import { CURRICULUM_METAS, getSubjectsByCurriculum, filterQuestions, getQuestionsByGradeAndSubject } from '../data/questionBank';
+import { getSubjectsByCurriculum, filterQuestions, getQuestionsByGradeAndSubject } from '../data/questionBank';
 import { sounds } from '../utils/soundEffects';
 import { speechReader } from '../utils/speechReader';
 import { ScratchpadModal } from './ScratchpadModal';
 import { QuestionIllustration } from './QuestionIllustration';
 import { ReadAloudButton } from './ReadAloudButton';
+import { MascotAvatar } from './MascotAvatars';
 
 interface QuizViewProps {
   initialSubject?: SubjectId | 'all';
@@ -26,6 +28,7 @@ interface QuizViewProps {
   initialStrand?: string;
   initialTopic?: string;
   onBackToClassModule?: () => void;
+  onEarnStars?: (amount: number) => void;
   currentCurriculum?: CurriculumId;
   isSingleClassLock?: boolean;
 }
@@ -36,6 +39,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   initialStrand,
   initialTopic,
   onBackToClassModule,
+  onEarnStars,
   currentCurriculum = 'merdeka',
   isSingleClassLock = false,
 }) => {
@@ -47,6 +51,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const [selectedTopic, setSelectedTopic] = useState<string | undefined>(initialTopic);
   const [quizLength, setQuizLength] = useState<number>(10);
   const [isInstantFeedback, setIsInstantFeedback] = useState<boolean>(true);
+  const [setupError, setSetupError] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialSubject) setSelectedSubject(initialSubject);
@@ -75,7 +80,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
     }
   }, [currentCurriculum]);
 
-  // Real-time pool of questions available for currently chosen filters
   const availablePool = useMemo(() => {
     return filterQuestions({
       curriculum: currentCurriculum,
@@ -88,23 +92,17 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const totalAvailable = availablePool.length;
 
-  // Auto-adjust quizLength if subject/grade changes and current quizLength exceeds totalAvailable
   useEffect(() => {
     if (totalAvailable > 0 && quizLength > totalAvailable) {
       setQuizLength(totalAvailable);
     }
   }, [totalAvailable]);
 
-  // Dynamic selectable lengths based on totalAvailable
   const lengthOptions = useMemo(() => {
     if (totalAvailable <= 0) return [5];
-    const candidateSteps = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500];
+    const candidateSteps = [5, 10, 15, 20, 30, 50, 100];
     const steps = candidateSteps.filter((s) => s < totalAvailable);
-    let chosenSteps = steps;
-    if (steps.length > 7) {
-      chosenSteps = steps.filter((s, idx) => idx % 2 === 0 || s === 10 || s === 20 || s === 50 || s === 100);
-    }
-    return [...chosenSteps, totalAvailable];
+    return [...steps, totalAvailable];
   }, [totalAvailable]);
 
   const [quizStarted, setQuizStarted] = useState<boolean>(false);
@@ -115,13 +113,19 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
   const [isScratchpadOpen, setIsScratchpadOpen] = useState<boolean>(false);
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
+  const [streakCount, setStreakCount] = useState<number>(0);
+  const [sessionStars, setSessionStars] = useState<number>(0);
+
+  const mascotName: 'kancil' | 'mimi' | 'bubu' | 'lulu' | 'garuda' =
+    selectedGrade === 1 ? 'kancil' : selectedGrade === 2 ? 'mimi' : selectedGrade === 3 ? 'bubu' : selectedGrade === 4 ? 'lulu' : 'garuda';
 
   const startQuiz = () => {
     sounds.playPop();
+    setSetupError(null);
     const pool = availablePool;
 
     if (pool.length === 0) {
-      alert('Belum ada soal untuk pilihan ini. Coba pilih mapel atau hapus filter silabus.');
+      setSetupError('Belum ada soal untuk pilihan ini. Coba pilih pelajaran lain atau hapus filter silabus.');
       return;
     }
 
@@ -139,10 +143,12 @@ export const QuizView: React.FC<QuizViewProps> = ({
     setSelectedAnswers({});
     setShowHint(false);
     setQuizFinished(false);
+    setStreakCount(0);
+    setSessionStars(0);
     setQuizStarted(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Cleanup speech reader on unmount
   useEffect(() => {
     return () => {
       speechReader.stop();
@@ -160,8 +166,12 @@ export const QuizView: React.FC<QuizViewProps> = ({
     if (isInstantFeedback) {
       if (isCorrect) {
         sounds.playCorrect();
+        setStreakCount((prev) => prev + 1);
+        setSessionStars((prev) => prev + 1);
+        onEarnStars?.(1);
       } else {
         sounds.playIncorrect();
+        setStreakCount(0);
       }
     }
   };
@@ -173,6 +183,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       finishQuiz();
     }
@@ -180,13 +191,24 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const finishQuiz = () => {
     speechReader.stop();
+    if (!isInstantFeedback) {
+      let examCorrect = 0;
+      questions.forEach((q, idx) => {
+        if (selectedAnswers[idx] === q.correctIndex) examCorrect++;
+      });
+      if (examCorrect > 0) {
+        setSessionStars(examCorrect);
+        onEarnStars?.(examCorrect);
+      }
+    }
     setQuizFinished(true);
     sounds.playFanfare();
     confetti({
-      particleCount: 70,
-      spread: 60,
+      particleCount: 80,
+      spread: 65,
       origin: { y: 0.6 },
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Render Finished Summary
@@ -201,42 +223,58 @@ export const QuizView: React.FC<QuizViewProps> = ({
     const score = Math.round((correctCount / questions.length) * 100);
 
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8 animate-fadeIn">
-        <div className="rounded-3xl border-2 border-slate-200 bg-white p-6 sm:p-8 text-center shadow-xs">
-          <div className="text-5xl mb-3">
-            {score === 100 ? '🏆' : score >= 80 ? '🌟' : score >= 60 ? '👏' : '💪'}
+      <div className="mx-auto max-w-3xl px-2 sm:px-4 py-4 sm:py-8 animate-fadeIn">
+        <div className="rounded-3xl border-2 border-amber-200 bg-white p-6 sm:p-10 text-center shadow-sm">
+          <div className="flex justify-center mb-3">
+            <MascotAvatar name={mascotName} size={88} expression={score >= 80 ? 'wink' : 'happy'} />
           </div>
 
-          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+          <h2 className="font-display text-2xl sm:text-4xl font-bold text-slate-900 text-balance">
             {score === 100
-              ? 'Hebat! Nilai Sempurna!'
+              ? 'Luar Biasa! Nilai Sempurna!'
               : score >= 80
-              ? 'Bagus Sekali!'
+              ? 'Hebat Sekali! Terus Pertahankan!'
               : score >= 60
-              ? 'Sudah Bagus, Terus Berlatih!'
-              : 'Semangat! Ayo Coba Lagi!'}
+              ? 'Bagus! Ayo Berlatih Sedikit Lagi!'
+              : 'Tetap Semangat! Kamu Pasti Bisa!'}
           </h2>
 
-          <div className="my-5 inline-flex flex-col items-center justify-center rounded-2xl bg-amber-50 border border-amber-200 px-8 py-4">
-            <span className="font-display text-5xl font-black text-amber-600 tabular-nums">
-              {score}
-            </span>
-            <span className="text-xs font-bold text-slate-500 mt-1">
-              Benar {correctCount} dari {questions.length} soal
-            </span>
+          <div className="my-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md mx-auto">
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+              <span className="text-xs font-bold text-amber-800 block mb-1">Nilai Kamu</span>
+              <span className="font-display text-5xl font-bold text-amber-600 tabular-nums">
+                {score}
+              </span>
+              <span className="text-xs font-semibold text-slate-600 block mt-1 tabular-nums">
+                Benar {correctCount} dari {questions.length} soal
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col items-center justify-center">
+              <span className="text-xs font-bold text-emerald-800 block mb-1">Bintang Didapat</span>
+              <div className="flex items-center gap-1.5">
+                <Star className="w-8 h-8 fill-amber-400 text-amber-500" />
+                <span className="font-display text-4xl font-bold text-emerald-700 tabular-nums">
+                  +{sessionStars}
+                </span>
+              </div>
+              <span className="text-xs font-semibold text-emerald-700 block mt-1">
+                Masuk ke Tabungan Bintang
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
             <button
               onClick={startQuiz}
-              className="flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 font-display text-xs font-bold text-white shadow-[0_3px_0_#b45309] hover:bg-amber-400 active:translate-y-0.5 active:shadow-none transition-all"
+              className="flex items-center gap-2 rounded-2xl bg-amber-500 hover:bg-amber-400 px-6 py-3.5 font-display text-sm font-bold text-white shadow-[0_4px_0_#b45309] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer min-h-[48px]"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>Ulangi Kuis</span>
+              <span>Main Lagi</span>
             </button>
             <button
               onClick={() => setQuizStarted(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-display text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+              className="rounded-2xl border border-slate-200 bg-white px-5 py-3.5 font-display text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer min-h-[48px]"
             >
               Ganti Mapel / Pengaturan
             </button>
@@ -244,32 +282,31 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
           {/* Detailed Question Review */}
           <div className="text-left border-t border-slate-100 pt-6">
-            <h3 className="font-display text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+            <h3 className="font-display text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
               <Award className="h-5 w-5 text-amber-500" />
               <span>Pembahasan Soal</span>
             </h3>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               {questions.map((q, idx) => {
                 const userAns = selectedAnswers[idx];
                 const isCorrect = userAns === q.correctIndex;
                 return (
                   <div
                     key={q.id}
-                    className={`rounded-2xl border p-4 transition-all ${
+                    className={`rounded-2xl border p-4 sm:p-5 transition-all ${
                       isCorrect ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white font-bold text-xs shadow-2xs text-slate-700">
-                          {idx + 1}
-                        </span>
-                        <span className="text-xs font-bold text-slate-600">
-                          Kelas {q.grade} · {q.topic}
-                        </span>
+                    <div className="flex items-start justify-between gap-2 mb-2.5">
+                      <div className="text-xs font-semibold text-slate-600 tabular-nums">
+                        <strong className="text-slate-900">No. {idx + 1}</strong>
+                        <span aria-hidden="true"> · </span>
+                        <span>Kelas {q.grade}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span>{q.topic}</span>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2 shrink-0">
                         <ReadAloudButton
                           text={q.question}
                           options={q.options}
@@ -280,12 +317,12 @@ export const QuizView: React.FC<QuizViewProps> = ({
                           title="Dengarkan soal & pilihan"
                         />
                         {isCorrect ? (
-                          <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Benar
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                            <CheckCircle2 className="h-4 w-4" /> Benar
                           </span>
                         ) : (
-                          <span className="flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">
-                            <XCircle className="h-3.5 w-3.5" /> Salah
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700">
+                            <XCircle className="h-4 w-4" /> Belum Tepat
                           </span>
                         )}
                       </div>
@@ -296,26 +333,28 @@ export const QuizView: React.FC<QuizViewProps> = ({
                         imageKey={q.imageKey}
                         imageCaption={q.imageCaption}
                         imageUrl={q.imageUrl}
-                        className="my-2.5"
+                        className="my-3"
                       />
                     )}
 
-                    <p className="font-bold text-slate-800 text-sm mb-3">{q.question}</p>
+                    <p className="font-display font-bold text-slate-900 text-sm sm:text-base mb-3 leading-snug">
+                      {q.question}
+                    </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mb-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm mb-3">
                       {q.options.map((opt, optIdx) => {
                         const isUserPick = userAns === optIdx;
                         const isRealCorrect = optIdx === q.correctIndex;
                         let optionStyle = 'border-slate-200 bg-white text-slate-700';
 
                         if (isRealCorrect) {
-                          optionStyle = 'border-emerald-400 bg-emerald-100/70 text-emerald-900 font-bold';
+                          optionStyle = 'border-emerald-400 bg-emerald-100/80 text-emerald-950 font-bold';
                         } else if (isUserPick && !isCorrect) {
                           optionStyle = 'border-rose-300 bg-rose-100/70 text-rose-900 line-through';
                         }
 
                         return (
-                          <div key={optIdx} className={`rounded-xl border px-3 py-2 ${optionStyle}`}>
+                          <div key={optIdx} className={`rounded-xl border px-3 py-2.5 ${optionStyle}`}>
                             <span className="font-bold mr-1.5">{String.fromCharCode(65 + optIdx)}.</span>
                             {opt}
                           </div>
@@ -323,9 +362,9 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       })}
                     </div>
 
-                    <div className="rounded-xl bg-amber-50/80 border border-amber-200/60 p-3 text-xs text-amber-950">
-                      <span className="font-bold text-amber-800 block mb-0.5">💡 Kunci & Penjelasan:</span>
-                      {q.explanation}
+                    <div className="rounded-xl bg-amber-50/90 border border-amber-200/70 p-3.5 text-xs sm:text-sm text-amber-950">
+                      <span className="font-bold text-amber-900 block mb-0.5">Penjelasan:</span>
+                      <span className="leading-relaxed">{q.explanation}</span>
                     </div>
                   </div>
                 );
@@ -345,63 +384,66 @@ export const QuizView: React.FC<QuizViewProps> = ({
     const progressPercent = Math.round(((currentIndex + 1) / questions.length) * 100);
 
     return (
-      <div className="mx-auto w-full max-w-4xl px-2 sm:px-4 md:px-6 py-2.5 sm:py-6">
-        {/* Progress & Top Bar (Ultra-Compact on Mobile) */}
-        <div className="mb-2.5 sm:mb-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-            <span className="text-[11px] sm:text-xs font-bold text-slate-500 whitespace-nowrap">
-              Soal <strong className="text-amber-600 tabular-nums">{currentIndex + 1}</strong>/
-              <strong className="tabular-nums">{questions.length}</strong>
+      <div className="mx-auto w-full max-w-4xl px-2 sm:px-4 md:px-6 py-2 sm:py-4 animate-fadeIn">
+        {/* Top Progress & Utility Bar */}
+        <div className="mb-3 sm:mb-4 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="font-display text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+              Soal {currentIndex + 1} dari {questions.length}
             </span>
-            <span className="text-slate-300">·</span>
-            <span className="text-[11px] sm:text-xs font-bold text-slate-700 truncate max-w-[140px] sm:max-w-none">
-              Kls {currentQ.grade} · {currentQ.topic}
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <span className="text-xs sm:text-sm font-semibold text-slate-600 truncate max-w-[180px] sm:max-w-none">
+              Kelas {currentQ.grade} · {currentQ.topic}
             </span>
+            {streakCount >= 2 && (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 tabular-nums">
+                <Flame className="w-4 h-4 fill-orange-500 text-orange-500" />
+                <span>{streakCount} Beruntun!</span>
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setIsScratchpadOpen(true)}
-              className="flex items-center gap-1 rounded-lg sm:rounded-xl border border-amber-300 bg-amber-50 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-amber-800 hover:bg-amber-100 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer min-h-[40px]"
             >
-              <PenTool className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-              <span className="hidden sm:inline">Oret-oretan</span>
-              <span className="sm:hidden">Coret</span>
+              <PenTool className="h-3.5 w-3.5" />
+              <span>Coret-coret</span>
             </button>
             <button
               onClick={() => {
                 sounds.playPop();
                 setShowExitConfirm(true);
               }}
-              className="flex items-center gap-1 rounded-lg sm:rounded-xl border border-rose-200 bg-rose-50 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-rose-700 hover:bg-rose-100 transition-all cursor-pointer"
-              title="Keluar dari Kuis"
+              className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer min-h-[40px]"
             >
-              <LogOut className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+              <LogOut className="h-3.5 w-3.5" />
               <span>Keluar</span>
             </button>
           </div>
         </div>
 
-        {/* In-app Exit Confirmation Modal */}
+        {/* Exit Confirmation Modal */}
         {showExitConfirm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-fadeIn">
-            <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl border-2 border-slate-200 text-center animate-scaleIn">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-2xl border border-amber-300">
-                🚪
+            <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl border-2 border-amber-200 text-center animate-scaleIn">
+              <div className="mx-auto mb-3 flex justify-center">
+                <MascotAvatar name={mascotName} size={64} expression="thinking" />
               </div>
-              <h3 className="font-display text-lg font-black text-slate-900 mb-1">
-                Keluar dari Kuis?
+              <h3 className="font-display text-xl font-bold text-slate-900 mb-1">
+                Yakin Mau Keluar?
               </h3>
-              <p className="text-xs text-slate-500 mb-5 leading-relaxed">
-                Kemajuan kuis yang sedang berjalan akan dihentikan. Kamu yakin ingin keluar dari kuis?
+              <p className="text-sm text-slate-600 mb-5 leading-relaxed">
+                Kuis yang sedang kamu kerjakan akan dihentikan jika kamu keluar sekarang.
               </p>
-              <div className="flex gap-2">
+              <div className="flex gap-2.5">
                 <button
                   onClick={() => {
                     sounds.playPop();
                     setShowExitConfirm(false);
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs hover:bg-slate-100 transition-all cursor-pointer"
+                  className="flex-1 py-3 px-3 rounded-2xl border border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50 transition-colors cursor-pointer min-h-[44px]"
                 >
                   Lanjut Kuis
                 </button>
@@ -411,11 +453,9 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     setShowExitConfirm(false);
                     setQuizStarted(false);
                     setQuizFinished(false);
-                    if (onBackToClassModule) {
-                      onBackToClassModule();
-                    }
+                    onBackToClassModule?.();
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-[0_2px_0_#9f1239] transition-all cursor-pointer"
+                  className="flex-1 py-3 px-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-[0_3px_0_#9f1239] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer min-h-[44px]"
                 >
                   Ya, Keluar
                 </button>
@@ -424,28 +464,29 @@ export const QuizView: React.FC<QuizViewProps> = ({
           </div>
         )}
 
-        {/* Progress bar */}
-        <div className="mb-3 sm:mb-6 h-2 sm:h-2.5 w-full overflow-hidden rounded-full bg-slate-100 border border-slate-200">
+        {/* Cheerful Progress Bar */}
+        <div className="mb-5 h-3 w-full overflow-hidden rounded-full bg-amber-100/80 border border-amber-200/70">
           <div
-            className="h-full rounded-full bg-amber-400 transition-all duration-200"
+            className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
 
-        {/* Main Question Card */}
-        <div className="rounded-2xl sm:rounded-3xl border-2 border-slate-200 bg-white p-3.5 sm:p-7 md:p-8 shadow-sm">
-          <div className="mb-3.5 sm:mb-6">
-            <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-              <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">
+        {/* Main Question Stage */}
+        <div className="rounded-3xl border-2 border-amber-200/90 bg-white p-5 sm:p-8 shadow-sm">
+          <div className="mb-6">
+            <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+              <span className="text-xs font-bold text-slate-500">
                 {currentQ.phase}
               </span>
+
               <div className="flex items-center gap-2">
                 <ReadAloudButton
                   text={currentQ.question}
                   options={currentQ.options}
                   curriculum={currentQ.curriculum || currentCurriculum}
                   subject={currentQ.subject}
-                  size="sm"
+                  size="md"
                   variant="secondary"
                   label="Baca Soal"
                   title="Dengarkan soal & pilihan jawaban dengan suara"
@@ -456,52 +497,62 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     setShowHint(!showHint);
                     sounds.playPop();
                   }}
-                  className="flex items-center gap-1 text-amber-600 hover:text-amber-800 font-bold text-[11px] sm:text-xs cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 text-amber-900 font-bold text-xs cursor-pointer transition-colors min-h-[36px]"
                 >
-                  <HelpCircle className="h-3.5 w-3.5" />
-                  <span>{showHint ? 'Tutup Petunjuk' : 'Minta Petunjuk'}</span>
+                  <HelpCircle className="h-4 w-4 text-amber-600" />
+                  <span>{showHint ? 'Tutup Petunjuk' : 'Petunjuk'}</span>
                 </button>
               </div>
             </div>
 
             {showHint && (
-              <div className="mb-3 rounded-xl bg-amber-50 border border-amber-200 p-2.5 sm:p-3 text-xs text-amber-900 animate-fadeIn">
-                <strong>Petunjuk:</strong> {currentQ.hint}
+              <div className="mb-4 rounded-2xl bg-amber-50/90 border border-amber-200 p-3.5 flex items-center gap-3 text-xs sm:text-sm text-amber-950 animate-fadeIn">
+                <MascotAvatar name={mascotName} size={42} expression="thinking" className="shrink-0" />
+                <div>
+                  <strong className="block font-bold text-amber-900 mb-0.5">Petunjuk Sahabat Belajar:</strong>
+                  <span>{currentQ.hint}</span>
+                </div>
               </div>
             )}
 
-            {/* Illustrated Question Graphic */}
             {(currentQ.imageKey || currentQ.imageUrl) && (
               <QuestionIllustration
                 imageKey={currentQ.imageKey}
                 imageCaption={currentQ.imageCaption}
                 imageUrl={currentQ.imageUrl}
+                className="mb-4"
               />
             )}
 
-            <p className="font-display text-sm sm:text-lg md:text-xl font-bold text-slate-900 leading-snug sm:leading-relaxed mt-1.5 sm:mt-2 break-words">
+            <p className="font-display text-lg sm:text-xl md:text-2xl font-bold text-slate-900 leading-relaxed break-words">
               {currentQ.question}
             </p>
           </div>
 
-          {/* Option list */}
-          <div className="space-y-2 sm:space-y-2.5 mb-4 sm:mb-6">
+          {/* Tactile Answer Options */}
+          <div className="grid grid-cols-1 gap-3 mb-6">
             {currentQ.options.map((option, idx) => {
               const isSelected = userSelected === idx;
               const isCorrectAnswer = idx === currentQ.correctIndex;
 
-              let btnStyle = 'border-2 border-slate-200 bg-white text-slate-700 hover:border-amber-400 hover:bg-amber-50/50';
+              let btnStyle =
+                'border-2 border-slate-200 border-b-4 bg-white text-slate-800 hover:border-amber-400 hover:bg-amber-50/40 active:translate-y-0.5';
+              let letterBadgeStyle = 'bg-slate-100 text-slate-700';
 
               if (hasAnswered && isInstantFeedback) {
                 if (isCorrectAnswer) {
-                  btnStyle = 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-bold';
+                  btnStyle = 'border-2 border-emerald-500 border-b-4 bg-emerald-50 text-emerald-950 font-bold';
+                  letterBadgeStyle = 'bg-emerald-500 text-white';
                 } else if (isSelected && !isCorrectAnswer) {
-                  btnStyle = 'border-2 border-rose-400 bg-rose-50 text-rose-950';
+                  btnStyle = 'border-2 border-rose-400 border-b-4 bg-rose-50 text-rose-950';
+                  letterBadgeStyle = 'bg-rose-500 text-white';
                 } else {
-                  btnStyle = 'border-2 border-slate-100 bg-slate-50 text-slate-400 opacity-60';
+                  btnStyle = 'border-2 border-slate-100 bg-slate-50/60 text-slate-400 opacity-65';
+                  letterBadgeStyle = 'bg-slate-100 text-slate-400';
                 }
               } else if (isSelected) {
-                btnStyle = 'border-2 border-amber-500 bg-amber-50 text-amber-900 font-bold';
+                btnStyle = 'border-2 border-amber-500 border-b-4 bg-amber-50 text-amber-950 font-bold';
+                letterBadgeStyle = 'bg-amber-500 text-white';
               }
 
               return (
@@ -509,46 +560,72 @@ export const QuizView: React.FC<QuizViewProps> = ({
                   key={idx}
                   onClick={() => handleSelectOption(idx)}
                   disabled={hasAnswered && isInstantFeedback}
-                  className={`w-full rounded-xl sm:rounded-2xl p-3 sm:p-4 text-left font-display text-xs sm:text-sm font-semibold transition-all flex items-center gap-2.5 sm:gap-3.5 ${btnStyle}`}
+                  className={`w-full rounded-2xl p-3.5 sm:p-4 text-left font-display text-sm sm:text-base font-semibold transition-all flex items-center gap-3.5 min-h-[58px] cursor-pointer ${btnStyle}`}
                 >
-                  <span className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 font-bold text-xs">
+                  <span
+                    className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl font-bold text-sm sm:text-base ${letterBadgeStyle}`}
+                  >
                     {String.fromCharCode(65 + idx)}
                   </span>
                   <span className="flex-1 break-words leading-snug">{option}</span>
                   {hasAnswered && isInstantFeedback && isCorrectAnswer && (
-                    <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-600 shrink-0" />
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 shrink-0">
+                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                      <span className="hidden sm:inline">Benar</span>
+                    </span>
                   )}
                   {hasAnswered && isInstantFeedback && isSelected && !isCorrectAnswer && (
-                    <XCircle className="h-4 w-4 sm:h-5 sm:w-5 text-rose-500 shrink-0" />
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 shrink-0">
+                      <XCircle className="h-5 w-5 text-rose-500" />
+                      <span className="hidden sm:inline">Kurang Tepat</span>
+                    </span>
                   )}
                 </button>
               );
             })}
           </div>
 
-          {/* Instant feedback explanation callout */}
+          {/* Friendly Mascot Feedback Callout */}
           {hasAnswered && isInstantFeedback && (
-            <div className="mb-4 sm:mb-6 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-200/80 p-3 sm:p-4 text-xs text-amber-950 animate-fadeIn break-words">
-              <span className="font-bold block mb-1">
-                {userSelected === currentQ.correctIndex ? '🎉 Jawaban Benar!' : '🌱 Penjelasan:'}
-              </span>
-              <p className="leading-relaxed">{currentQ.explanation}</p>
+            <div
+              className={`mb-6 rounded-2xl border p-4 flex items-start gap-3.5 text-sm animate-fadeIn ${
+                userSelected === currentQ.correctIndex
+                  ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+                  : 'bg-amber-50/90 border-amber-200 text-amber-950'
+              }`}
+            >
+              <MascotAvatar
+                name={mascotName}
+                size={48}
+                expression={userSelected === currentQ.correctIndex ? 'wink' : 'happy'}
+                className="shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="font-display font-bold text-base mb-1 flex items-center gap-2 flex-wrap">
+                  {userSelected === currentQ.correctIndex ? (
+                    <span className="text-emerald-800">🎉 Jawaban Benar! (+1 Bintang)</span>
+                  ) : (
+                    <span className="text-amber-900">💡 Hampir Tepat! Yuk Lihat Penjelasannya</span>
+                  )}
+                </div>
+                <p className="leading-relaxed text-xs sm:text-sm">{currentQ.explanation}</p>
+              </div>
             </div>
           )}
 
-          {/* Next button */}
+          {/* Next Action */}
           <div className="flex items-center justify-end">
             <button
               onClick={handleNext}
               disabled={!hasAnswered}
-              className={`flex items-center gap-1.5 sm:gap-2 rounded-xl px-4 sm:px-6 py-2.5 sm:py-3 font-display text-xs sm:text-sm font-bold text-white shadow-[0_3px_0_#b45309] transition-all active:translate-y-0.5 active:shadow-none ${
+              className={`flex items-center gap-2 rounded-2xl px-6 py-3.5 font-display text-sm sm:text-base font-bold transition-all min-h-[48px] ${
                 hasAnswered
-                  ? 'bg-amber-500 hover:bg-amber-400 cursor-pointer'
-                  : 'bg-slate-300 shadow-none cursor-not-allowed text-slate-500'
+                  ? 'bg-amber-500 hover:bg-amber-400 text-white shadow-[0_4px_0_#b45309] active:translate-y-0.5 active:shadow-none cursor-pointer'
+                  : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               }`}
             >
               <span>{currentIndex + 1 === questions.length ? 'Lihat Hasil Nilai' : 'Soal Berikutnya'}</span>
-              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -560,98 +637,85 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   // Initial Quiz Setup Screen
   return (
-    <div className="mx-auto w-full max-w-4xl px-3 sm:px-6 py-4 sm:py-6 animate-fadeIn">
-      <div className="rounded-2xl sm:rounded-3xl border-2 border-slate-200 bg-white p-3.5 sm:p-7 md:p-8 shadow-xs space-y-4 sm:space-y-6">
-        <div>
-          <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 font-display">
-            Pengaturan Kuis
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Pilih mata pelajaran dan jumlah butir soal latihan.
-          </p>
+    <div className="mx-auto w-full max-w-4xl px-2 sm:px-4 py-3 sm:py-6 animate-fadeIn">
+      <div className="rounded-3xl border-2 border-amber-200/80 bg-white p-5 sm:p-8 shadow-sm space-y-6">
+        <div className="flex items-center gap-4 pb-4 border-b border-slate-100">
+          <MascotAvatar name={mascotName} size={64} expression="happy" className="shrink-0" />
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 font-display">
+              Ayo Main Kuis Pintar!
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Atur pilihan kuis di bawah, jawab soalnya, dan kumpulkan bintang sebanyak mungkin.
+            </p>
+          </div>
         </div>
+
+        {setupError && (
+          <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-semibold text-rose-800">
+            {setupError}
+          </div>
+        )}
 
         {/* Syllabus Strand Filter Active Notice */}
         {selectedStrand && (
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-amber-100/70 border-2 border-amber-300 text-xs">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500 text-white font-bold text-sm shadow-xs">
-                🎯
-              </span>
-              <div>
-                <div className="font-extrabold text-amber-950">
-                  Fokus Silabus: {selectedStrand}
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm">
+            <div>
+              <div className="font-bold text-amber-950">Fokus Silabus: {selectedStrand}</div>
+              {selectedTopic && (
+                <div className="text-xs text-amber-800 mt-0.5">
+                  Sub-topik: <strong>{selectedTopic}</strong>
                 </div>
-                {selectedTopic && (
-                  <div className="text-[11px] text-amber-800">
-                    Sub-topik: <strong className="font-bold">{selectedTopic}</strong>
-                  </div>
-                )}
-              </div>
+              )}
             </div>
             <button
               onClick={() => {
                 setSelectedStrand(undefined);
                 setSelectedTopic(undefined);
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-50 transition-colors text-[11px] cursor-pointer shadow-2xs"
+              className="px-3 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100 transition-colors text-xs cursor-pointer"
             >
-              Hapus Filter Silabus
+              Hapus Filter
             </button>
           </div>
         )}
 
-        {/* Step 1: Pilih Jenjang / Kelas Khusus */}
+        {/* Step 1: Grade */}
         <div>
-          <div className="mb-2 flex items-center justify-between">
-            <label className="text-xs font-bold text-slate-700">
-              Jenjang / Kelas Soal:
-            </label>
-            {isSingleClassLock && (
-              <span className="text-[11px] font-bold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
-                🔒 Terkunci Sesuai Akses Paket
-              </span>
-            )}
-          </div>
+          <label className="text-sm font-bold text-slate-800 block mb-2.5 font-display">
+            1. Jenjang Kelas
+          </label>
           {isSingleClassLock ? (
-            <div className="p-3 bg-amber-50/80 rounded-2xl border-2 border-amber-200 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="text-2xl">
-                  {selectedGrade === 1 ? '🌱' : selectedGrade === 2 ? '🌿' : selectedGrade === 3 ? '🌻' : selectedGrade === 4 ? '🌲' : selectedGrade === 5 ? '🚀' : '🎓'}
-                </span>
+            <div className="p-4 bg-amber-50/70 rounded-2xl border border-amber-200 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Lock className="w-5 h-5 text-amber-600 shrink-0" />
                 <div>
-                  <div className="text-sm font-black text-slate-900">
+                  <div className="text-sm font-bold text-slate-900">
                     {currentCurriculum === 'cambridge'
                       ? `Stage ${selectedGrade}`
                       : currentCurriculum === 'singapore'
                       ? `Primary ${selectedGrade}`
                       : `Kelas ${selectedGrade} SD`}
                   </div>
-                  <div className="text-[11px] text-amber-900 font-medium">
-                    Akses paket Anda aktif untuk jenjang ini. Seluruh latihan soal diambil khusus dari Kelas {selectedGrade}.
+                  <div className="text-xs text-slate-600">
+                    Terkunci khusus sesuai paket yang sedang aktif.
                   </div>
                 </div>
               </div>
-              <span className="text-xs font-extrabold text-amber-950 bg-amber-200/80 px-2.5 py-1 rounded-xl shadow-2xs">
-                Akses Aktif ✓
-              </span>
+              <span className="text-xs font-bold text-emerald-700">Aktif ✓</span>
             </div>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {([1, 2, 3, 4, 5, 6] as GradeLevel[]).map((g) => {
                 const isCurrent = selectedGrade === g;
                 const emoji =
-                  g === 1 ? '🌱' :
-                  g === 2 ? '🌿' :
-                  g === 3 ? '🌻' :
-                  g === 4 ? '🌲' :
-                  g === 5 ? '🚀' : '🎓';
+                  g === 1 ? '🌱' : g === 2 ? '🌿' : g === 3 ? '🌻' : g === 4 ? '🌲' : g === 5 ? '🚀' : '🎓';
                 const label =
                   currentCurriculum === 'cambridge'
                     ? `Stage ${g}`
                     : currentCurriculum === 'singapore'
                     ? `P${g}`
-                    : `Kelas ${g} SD`;
+                    : `Kelas ${g}`;
 
                 return (
                   <button
@@ -660,13 +724,13 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       sounds.playPop();
                       setSelectedGrade(g);
                     }}
-                    className={`py-2 px-2 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer border ${
+                    className={`py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center gap-1 cursor-pointer border-2 min-h-[60px] ${
                       isCurrent
-                        ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-2xs scale-[1.02]'
-                        : 'bg-slate-50 hover:bg-amber-50/70 text-slate-700 border-slate-200'
+                        ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-[0_3px_0_#d97706]'
+                        : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200'
                     }`}
                   >
-                    <span className="text-sm">{emoji}</span>
+                    <span className="text-base">{emoji}</span>
                     <span className="truncate">{label}</span>
                   </button>
                 );
@@ -677,22 +741,25 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
         {/* Step 2: Subject */}
         <div>
-          <label className="text-xs font-bold text-slate-700 block mb-2">
-            Pilih Mata Pelajaran (Khusus Kelas {selectedGrade}):
+          <label className="text-sm font-bold text-slate-800 block mb-2.5 font-display">
+            2. Pilih Mata Pelajaran (Kelas {selectedGrade})
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-1.5 sm:gap-2.5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
             <button
-              onClick={() => setSelectedSubject('all')}
-              className={`rounded-xl sm:rounded-2xl border-2 p-2 sm:p-3 text-left transition-all flex items-center gap-2 ${
+              onClick={() => {
+                sounds.playPop();
+                setSelectedSubject('all');
+              }}
+              className={`rounded-2xl border-2 p-3 text-left transition-all flex items-center gap-2.5 cursor-pointer min-h-[62px] ${
                 selectedSubject === 'all'
-                  ? 'border-amber-500 bg-amber-50 font-bold shadow-2xs'
+                  ? 'border-amber-500 bg-amber-50 font-bold'
                   : 'border-slate-200 bg-white hover:border-amber-300 text-slate-700'
               }`}
             >
-              <span className="text-xl sm:text-2xl">🎲</span>
+              <span className="text-2xl shrink-0">🎲</span>
               <div className="min-w-0">
-                <span className="text-xs font-extrabold block truncate">Semua Mapel</span>
-                <span className="text-[10px] text-slate-500 hidden sm:block">Campur Mapel Kelas {selectedGrade}</span>
+                <span className="text-xs sm:text-sm font-bold block truncate">Semua Mapel</span>
+                <span className="text-[11px] text-slate-500">Campuran Seru</span>
               </div>
             </button>
 
@@ -702,17 +769,22 @@ export const QuizView: React.FC<QuizViewProps> = ({
               return (
                 <button
                   key={subj.id}
-                  onClick={() => setSelectedSubject(subj.id)}
-                  className={`rounded-xl sm:rounded-2xl border-2 p-2 sm:p-3 text-left transition-all flex items-center gap-2 ${
+                  onClick={() => {
+                    sounds.playPop();
+                    setSelectedSubject(subj.id);
+                  }}
+                  className={`rounded-2xl border-2 p-3 text-left transition-all flex items-center gap-2.5 cursor-pointer min-h-[62px] ${
                     isSelected
-                      ? 'border-amber-500 bg-amber-50 font-bold shadow-2xs'
+                      ? 'border-amber-500 bg-amber-50 font-bold'
                       : 'border-slate-200 bg-white hover:border-amber-300 text-slate-700'
                   }`}
                 >
-                  <span className="text-xl sm:text-2xl">{subj.icon}</span>
+                  <span className="text-2xl shrink-0">{subj.icon}</span>
                   <div className="min-w-0">
-                    <span className="text-xs font-extrabold block truncate">{subj.shortName || subj.name}</span>
-                    <span className="text-[10px] text-slate-500">{qCount} Soal</span>
+                    <span className="text-xs sm:text-sm font-bold block truncate">
+                      {subj.shortName || subj.name}
+                    </span>
+                    <span className="text-[11px] text-slate-500 tabular-nums">{qCount} Soal</span>
                   </div>
                 </button>
               );
@@ -720,14 +792,14 @@ export const QuizView: React.FC<QuizViewProps> = ({
           </div>
         </div>
 
-        {/* Step 2: Question Length */}
+        {/* Step 3: Question Length */}
         <div>
-          <div className="flex flex-wrap items-center justify-between mb-2 gap-1">
-            <label className="text-xs font-bold text-slate-700">
-              Jumlah Soal Latihan:
+          <div className="flex flex-wrap items-center justify-between mb-2.5 gap-1">
+            <label className="text-sm font-bold text-slate-800 font-display">
+              3. Jumlah Soal
             </label>
-            <span className="text-[11px] font-semibold text-slate-500">
-              Tersedia total: <strong className="text-amber-800 font-extrabold">{totalAvailable} butir soal</strong> (100% tanpa pengulangan)
+            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+              Tersedia {totalAvailable} soal siap dimainkan
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -737,57 +809,64 @@ export const QuizView: React.FC<QuizViewProps> = ({
                 <button
                   key={num}
                   type="button"
-                  onClick={() => setQuizLength(num)}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition-all ${
+                  onClick={() => {
+                    sounds.playPop();
+                    setQuizLength(num);
+                  }}
+                  className={`rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer min-h-[42px] tabular-nums ${
                     quizLength === num
-                      ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-2xs font-extrabold ring-2 ring-amber-300'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50'
+                      ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-[0_2px_0_#d97706]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
                   }`}
                 >
-                  {isAll
-                    ? `🌟 Semua Soal Lengkap (${num} Soal)`
-                    : `${num} Soal`}
+                  {isAll ? `Semua (${num} Soal)` : `${num} Soal`}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Step 3: Feedback Mode */}
+        {/* Step 4: Mode */}
         <div>
-          <label className="text-xs font-bold text-slate-700 block mb-2">
-            Mode Pengerjaan:
+          <label className="text-sm font-bold text-slate-800 block mb-2.5 font-display">
+            4. Pilih Gaya Belajar
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
             <button
-              onClick={() => setIsInstantFeedback(true)}
-              className={`p-3 rounded-2xl border-2 text-left transition-all ${
+              onClick={() => {
+                sounds.playPop();
+                setIsInstantFeedback(true);
+              }}
+              className={`p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
                 isInstantFeedback
                   ? 'border-amber-500 bg-amber-50'
                   : 'border-slate-200 bg-white hover:border-slate-300'
               }`}
             >
-              <span className="font-extrabold text-slate-900 block mb-0.5">
-                💡 Umpan Balik Langsung
+              <span className="font-display font-bold text-slate-900 block mb-1">
+                💡 Belajar Santai (Langsung Tahu Penjelasan)
               </span>
-              <span className="text-[11px] text-slate-500">
-                Langsung tahu benar/salah & penjelasan tiap selesai memilih.
+              <span className="text-xs text-slate-600">
+                Langsung lihat apakah jawabanmu benar dan baca penjelasannya setiap selesai memilih.
               </span>
             </button>
 
             <button
-              onClick={() => setIsInstantFeedback(false)}
-              className={`p-3 rounded-2xl border-2 text-left transition-all ${
+              onClick={() => {
+                sounds.playPop();
+                setIsInstantFeedback(false);
+              }}
+              className={`p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
                 !isInstantFeedback
                   ? 'border-amber-500 bg-amber-50'
                   : 'border-slate-200 bg-white hover:border-slate-300'
               }`}
             >
-              <span className="font-extrabold text-slate-900 block mb-0.5">
-                ⏱️ Simulasi Ujian
+              <span className="font-display font-bold text-slate-900 block mb-1">
+                ⏱️ Mode Ujian (Nilai di Akhir)
               </span>
-              <span className="text-[11px] text-slate-500">
-                Tanpa petunjuk langsung, evaluasi total muncul di akhir kuis.
+              <span className="text-xs text-slate-600">
+                Kerjakan semua soal dulu seperti ulangan di sekolah, lalu lihat nilaimu di akhir.
               </span>
             </button>
           </div>
@@ -797,10 +876,10 @@ export const QuizView: React.FC<QuizViewProps> = ({
         <div className="pt-2 flex justify-end">
           <button
             onClick={startQuiz}
-            className="w-full sm:w-auto rounded-xl bg-amber-500 hover:bg-amber-400 px-6 py-3 font-display text-sm font-bold text-white shadow-[0_3px_0_#b45309] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2"
+            className="w-full sm:w-auto rounded-2xl bg-amber-500 hover:bg-amber-400 px-8 py-4 font-display text-base font-bold text-white shadow-[0_4px_0_#b45309] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[52px]"
           >
-            <span>Mulai Kuis</span>
-            <ArrowRight className="h-4 w-4" />
+            <span>Mulai Kuis Sekarang</span>
+            <ArrowRight className="h-5 w-5" />
           </button>
         </div>
       </div>

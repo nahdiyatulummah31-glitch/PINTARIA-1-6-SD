@@ -1,6 +1,0 @@
-{
-  "summary":  "Rencana perbaikan masalah layar kosong (blank screen) pada deployment GitHub Pages melalui konfigurasi relative base path pada Vite dan workflow otomatisasi GitHub Actions.",
-  "updatedAt":  "2026-11-09T09:16:59.132792121Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}
